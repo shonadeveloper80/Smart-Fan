@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Fan</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;700&family=Google+Sans+Display:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800&family=Nunito+Sans:wght@300;400;600&display=swap');
+
+:root {
+  --blue:    #4285F4;
+  --red:     #EA4335;
+  --yellow:  #FBBC04;
+  --green:   #34A853;
+  --bg:      #F8F9FA;
+  --surface: #FFFFFF;
+  --surfaceV:#F1F3F4;
+  --on-bg:   #202124;
+  --on-sub:  #5F6368;
+  --shadow:  rgba(60,64,67,0.15);
+  --shadow2: rgba(60,64,67,0.08);
+  --radius:  24px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Nunito', sans-serif;
+  color: var(--on-bg);
+  padding: 20px;
+  gap: 20px;
+  overflow-x: hidden;
+}
+
+/* ── TITLE BAR ── */
+.topbar {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.topbar-left {
+  display: flex; align-items: center; gap: 10px;
+}
+.g-logo {
+  display: flex; gap: 2px; align-items: center;
+}
+.g-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+}
+.g-dot:nth-child(1){ background: var(--blue); }
+.g-dot:nth-child(2){ background: var(--red); }
+.g-dot:nth-child(3){ background: var(--yellow); }
+.g-dot:nth-child(4){ background: var(--green); }
+
+.topbar-title {
+  font-size: 16px; font-weight: 700; letter-spacing: 0.01em;
+  color: var(--on-bg);
+}
+.topbar-sub {
+  font-size: 12px; color: var(--on-sub); font-weight: 400;
+}
+.power-toggle {
+  width: 52px; height: 28px; border-radius: 14px;
+  background: #ccc; border: none; cursor: pointer;
+  position: relative; transition: background 0.3s;
+  outline: none;
+}
+.power-toggle.on { background: var(--blue); }
+.power-toggle::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  transition: left 0.3s cubic-bezier(.4,0,.2,1);
+}
+.power-toggle.on::after { left: 27px; }
+
+/* ── MAIN CARD ── */
+.fan-card {
+  width: 100%; max-width: 480px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow:
+    0 1px 3px var(--shadow2),
+    0 4px 16px var(--shadow2),
+    0 1px 2px var(--shadow);
+  overflow: hidden;
+  transition: box-shadow 0.3s;
+}
+.fan-card:hover {
+  box-shadow:
+    0 2px 6px var(--shadow2),
+    0 8px 32px var(--shadow),
+    0 1px 2px var(--shadow);
+}
+
+/* ── FAN STAGE ── */
+.fan-stage {
+  background: linear-gradient(160deg, #e8f0fe 0%, #f8f9fa 40%, #e8f5e9 100%);
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  min-height: 280px;
+}
+
+/* Wind lines */
+.wind-lines {
+  position: absolute;
+  right: 12px; top: 50%;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 8px;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.wind-lines.active { opacity: 1; }
+.wl {
+  height: 2px; border-radius: 1px;
+  background: linear-gradient(to right, transparent, rgba(66,133,244,0.4), transparent);
+  animation: windBlow 1.2s ease-in-out infinite;
+}
+.wl:nth-child(1){ width: 48px; animation-delay: 0s; }
+.wl:nth-child(2){ width: 32px; animation-delay: 0.18s; }
+.wl:nth-child(3){ width: 40px; animation-delay: 0.36s; }
+.wl:nth-child(4){ width: 24px; animation-delay: 0.54s; }
+@keyframes windBlow {
+  0%   { transform: translateX(-8px); opacity: 0; }
+  30%  { opacity: 1; }
+  100% { transform: translateX(16px); opacity: 0; }
+}
+
+/* Left wind lines */
+.wind-lines.left {
+  right: auto; left: 12px;
+  transform: translateY(-50%) scaleX(-1);
+}
+
+/* ── FAN ASSEMBLY ── */
+.fan-assembly {
+  position: relative;
+  width: 200px; height: 200px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Glow ring behind fan */
+.fan-glow {
+  position: absolute; inset: -15px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(66,133,244,0.12) 0%, transparent 70%);
+  transition: opacity 0.5s;
+  opacity: 0;
+}
+.fan-glow.on { opacity: 1; }
+
+/* Fan guard (cage grid) */
+.fan-guard {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 3px solid #DADCE0;
+  background: transparent;
+  overflow: hidden;
+}
+.fan-guard::before,
+.fan-guard::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(218,220,224,0.6);
+}
+.fan-guard::before {
+  width: 60%; height: 60%;
+  top: 20%; left: 20%;
+}
+.fan-guard::after {
+  width: 30%; height: 30%;
+  top: 35%; left: 35%;
+}
+
+/* Guard spokes */
+.guard-spokes {
+  position: absolute; inset: 0;
+}
+.spoke {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 50%; height: 2px;
+  background: rgba(218,220,224,0.7);
+  transform-origin: left center;
+}
+
+/* Blades container */
+.blades-wrap {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  animation: spinFan 4s linear infinite;
+  animation-play-state: paused;
+}
+.blades-wrap.spinning {
+  animation-play-state: running;
+}
+
+/* Individual blade */
+.blade {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform-origin: 8px 8px;
+  width: 72px; height: 28px;
+}
+.blade-shape {
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, #D2E3FC 0%, #A8C7FA 40%, #7BAAF7 70%, #4285F4 100%);
+  border-radius: 50% 50% 50% 10% / 60% 60% 40% 20%;
+  box-shadow: inset 0 2px 4px rgba(255,255,255,0.6),
+              inset 0 -2px 4px rgba(0,0,0,0.1),
+              0 2px 8px rgba(66,133,244,0.2);
+  transform: perspective(60px) rotateY(-8deg) rotateX(4deg);
+}
+
+@keyframes spinFan {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Hub */
+.fan-hub {
+  position: absolute; z-index: 10;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, #FFFFFF 0%, #E8EAED 60%, #DADCE0 100%);
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.15),
+    inset 0 1px 2px rgba(255,255,255,0.8);
+  display: flex; align-items: center; justify-content: center;
+}
+.hub-center {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: linear-gradient(135deg, #4285F4, #1a73e8);
+  box-shadow: 0 1px 4px rgba(66,133,244,0.4);
+}
+
+/* Stand */
+.fan-stand {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  margin-top: 2px;
+}
+.stand-neck {
+  width: 12px; height: 40px;
+  background: linear-gradient(to right, #E8EAED, #F8F9FA, #E8EAED);
+  border-radius: 6px;
+  box-shadow: 1px 0 3px rgba(0,0,0,0.08);
+}
+.stand-base {
+  width: 90px; height: 14px;
+  background: linear-gradient(to bottom, #E8EAED, #DADCE0);
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+}
+.stand-base-shadow {
+  width: 80px; height: 6px;
+  background: rgba(0,0,0,0.06);
+  border-radius: 50%;
+  margin-top: 3px;
+  filter: blur(3px);
+}
+
+/* Temp / wind indicator */
+.env-info {
+  position: absolute;
+  top: 16px; right: 20px;
+  text-align: right;
+}
+.env-temp {
+  font-size: 28px; font-weight: 700;
+  color: var(--on-bg); line-height: 1;
+}
+.env-label {
+  font-size: 11px; color: var(--on-sub); font-weight: 500;
+  margin-top: 1px;
+}
+
+/* Mode indicator */
+.mode-badge {
+  position: absolute;
+  top: 16px; left: 20px;
+  background: rgba(66,133,244,0.1);
+  color: var(--blue);
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 12px;
+  border: 1px solid rgba(66,133,244,0.2);
+  transition: all 0.3s;
+}
+.mode-badge.sleep {
+  background: rgba(52,168,83,0.1);
+  color: var(--green);
+  border-color: rgba(52,168,83,0.2);
+}
+.mode-badge.boost {
+  background: rgba(234,67,53,0.1);
+  color: var(--red);
+  border-color: rgba(234,67,53,0.2);
+}
+
+/* ── CONTROLS SECTION ── */
+.controls-section {
+  padding: 0 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Speed slider */
+.speed-row {
+  display: flex; align-items: center; gap: 14px;
+}
+.speed-label {
+  font-size: 13px; font-weight: 600; color: var(--on-sub);
+  min-width: 46px;
+}
+.speed-slider-wrap {
+  flex: 1; position: relative;
+}
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--blue) var(--pct,50%), #E8EAED var(--pct,50%));
+  outline: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: white;
+  border: 2px solid var(--blue);
+  box-shadow: 0 1px 6px rgba(66,133,244,0.35), 0 1px 2px rgba(0,0,0,0.15);
+  cursor: grab; transition: transform 0.15s, box-shadow 0.15s;
+}
+input[type="range"]::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.2);
+  box-shadow: 0 2px 10px rgba(66,133,244,0.5);
+}
+.speed-val {
+  font-size: 13px; font-weight: 700;
+  color: var(--blue); min-width: 18px; text-align: right;
+}
+
+/* ── SPEED BUTTONS ── */
+.speed-btns {
+  display: flex; gap: 8px;
+}
+.spd-btn {
+  flex: 1; height: 40px; border-radius: 12px;
+  border: 1.5px solid #E8EAED;
+  background: white; cursor: pointer;
+  font-family: 'Nunito', sans-serif;
+  font-size: 13px; font-weight: 700;
+  color: var(--on-sub);
+  transition: all 0.18s cubic-bezier(.4,0,.2,1);
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  position: relative; overflow: hidden;
+}
+.spd-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(66,133,244,0.08), transparent);
+  opacity: 0; transition: opacity 0.2s;
+}
+.spd-btn:hover::before { opacity: 1; }
+.spd-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 1px 6px rgba(66,133,244,0.15);
+  transform: translateY(-1px);
+}
+.spd-btn.active {
+  background: linear-gradient(135deg, #e8f0fe, #d2e3fc);
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 2px 8px rgba(66,133,244,0.2);
+}
+.spd-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; opacity: 0.7;
+}
+.spd-btn[data-speed="3"] .spd-dot { width: 9px; height: 9px; opacity: 0.9; }
+
+/* ── MODE BUTTONS ── */
+.mode-row {
+  display: flex; gap: 8px;
+}
+.mode-btn {
+  flex: 1; height: 44px; border-radius: 14px;
+  border: 1.5px solid #E8EAED;
+  background: white; cursor: pointer;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px; font-weight: 700;
+  color: var(--on-sub);
+  transition: all 0.18s cubic-bezier(.4,0,.2,1);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px;
+  position: relative; overflow: hidden;
+}
+.mode-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px var(--shadow2); }
+.mode-btn.active-blue   { background: #e8f0fe; border-color: var(--blue);   color: var(--blue);   box-shadow: 0 2px 8px rgba(66,133,244,0.15); }
+.mode-btn.active-green  { background: #e6f4ea; border-color: var(--green);  color: var(--green);  box-shadow: 0 2px 8px rgba(52,168,83,0.15); }
+.mode-btn.active-red    { background: #fce8e6; border-color: var(--red);    color: var(--red);    box-shadow: 0 2px 8px rgba(234,67,53,0.15); }
+.mode-btn.active-yellow { background: #fef7e0; border-color: var(--yellow); color: #F9AB00;       box-shadow: 0 2px 8px rgba(251,188,4,0.15); }
+.mode-icon { font-size: 18px; line-height: 1; }
+.mode-label { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* ── TIMER / OSCILLATE ROW ── */
+.extra-row {
+  display: flex; gap: 8px;
+}
+.extra-btn {
+  flex: 1; height: 40px; border-radius: 12px;
+  border: 1.5px solid #E8EAED;
+  background: white; cursor: pointer;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px; font-weight: 600;
+  color: var(--on-sub);
+  transition: all 0.18s; display: flex;
+  align-items: center; justify-content: center; gap: 6px;
+}
+.extra-btn:hover { border-color: var(--blue); color: var(--blue); transform: translateY(-1px); }
+.extra-btn.on { background: #e8f0fe; border-color: var(--blue); color: var(--blue); }
+.extra-icon { font-size: 15px; }
+
+/* Timer display */
+.timer-display {
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px; font-weight: 700; color: var(--blue);
+  background: rgba(66,133,244,0.1); padding: 2px 7px;
+  border-radius: 8px; display: none;
+}
+.timer-display.show { display: block; }
+
+/* ── OSCILLATION ANIMATION ── */
+.fan-assembly.oscillating {
+  animation: oscillate 3s ease-in-out infinite;
+}
+@keyframes oscillate {
+  0%,100% { transform: rotate(-25deg); }
+  50%      { transform: rotate(25deg); }
+}
+
+/* ── DIVIDER ── */
+.divider {
+  height: 1px; background: #F1F3F4;
+  margin: 0 20px;
+}
+
+/* Air quality chip */
+.aq-row {
+  display: flex; gap: 8px; align-items: center;
+  padding: 0 20px 0;
+}
+.aq-chip {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surfaceV); border-radius: 12px;
+  padding: 6px 12px; font-size: 12px; font-weight: 600;
+  color: var(--on-sub);
+}
+.aq-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ── BOTTOM BAR ── */
+.bottom-bar {
+  width: 100%; max-width: 480px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px;
+}
+.connected-chip {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--on-sub); font-weight: 500;
+}
+.wifi-icon { font-size: 14px; }
+.schedule-btn {
+  background: none; border: none; cursor: pointer;
+  font-family: 'Nunito', sans-serif;
+  font-size: 13px; font-weight: 700; color: var(--blue);
+  padding: 6px 12px; border-radius: 10px;
+  transition: background 0.15s;
+}
+.schedule-btn:hover { background: rgba(66,133,244,0.08); }
+
+/* ── RIPPLE ── */
+@keyframes ripple-anim {
+  to { transform: scale(4); opacity: 0; }
+}
+.ripple {
+  position: absolute; border-radius: 50%;
+  pointer-events: none;
+  background: rgba(66,133,244,0.2);
+  width: 20px; height: 20px;
+  transform: scale(0);
+  animation: ripple-anim 0.5s ease-out forwards;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 400px) {
+  .fan-assembly { width: 170px; height: 170px; }
+  .mode-btn { height: 40px; }
+}
+
+/* Off state dimming */
+.fan-card.off .fan-stage {
+  background: linear-gradient(160deg, #F1F3F4 0%, #F8F9FA 60%, #F1F3F4 100%);
+}
+.fan-card.off .blade-shape {
+  background: linear-gradient(135deg, #F1F3F4 0%, #E8EAED 60%, #DADCE0 100%);
+}
+.fan-card.off .hub-center {
+  background: #9AA0A6;
+  box-shadow: none;
+}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="g-logo">
+      <div class="g-dot"></div>
+      <div class="g-dot"></div>
+      <div class="g-dot"></div>
+      <div class="g-dot"></div>
+    </div>
+    <div>
+      <div class="topbar-title">Smart Fan</div>
+      <div class="topbar-sub">Living Room · Now</div>
+    </div>
+  </div>
+  <button class="power-toggle on" id="powerToggle" aria-label="Power"></button>
+</div>
+
+<!-- Main card -->
+<div class="fan-card" id="fanCard">
+
+  <!-- Fan stage -->
+  <div class="fan-stage">
+
+    <!-- Mode badge -->
+    <div class="mode-badge" id="modeBadge">Normal</div>
+
+    <!-- Env info -->
+    <div class="env-info">
+      <div class="env-temp" id="envTemp">24°</div>
+      <div class="env-label">Room Temp</div>
+    </div>
+
+    <!-- Wind lines left -->
+    <div class="wind-lines left" id="windL">
+      <div class="wl"></div>
+      <div class="wl"></div>
+      <div class="wl"></div>
+      <div class="wl"></div>
+    </div>
+
+    <!-- Fan assembly -->
+    <div class="fan-assembly" id="fanAssembly">
+
+      <!-- Glow -->
+      <div class="fan-glow on" id="fanGlow"></div>
+
+      <!-- Guard -->
+      <div class="fan-guard">
+        <div class="guard-spokes" id="guardSpokes"></div>
+      </div>
+
+      <!-- Spinning blades -->
+      <div class="blades-wrap spinning" id="bladesWrap">
+        <!-- Blades injected by JS -->
+      </div>
+
+      <!-- Hub -->
+      <div class="fan-hub">
+        <div class="hub-center"></div>
+      </div>
+
+    </div>
+
+    <!-- Stand -->
+    <div class="fan-stand">
+      <div class="stand-neck"></div>
+      <div class="stand-base"></div>
+      <div class="stand-base-shadow"></div>
+    </div>
+
+    <!-- Wind lines right -->
+    <div class="wind-lines active" id="windR">
+      <div class="wl"></div>
+      <div class="wl"></div>
+      <div class="wl"></div>
+      <div class="wl"></div>
+    </div>
+
+  </div>
+
+  <!-- Air quality row -->
+  <div class="aq-row" style="padding:14px 20px 0;">
+    <div class="aq-chip">
+      <div class="aq-dot" style="background:#34A853"></div>
+      Air Quality: Good
+    </div>
+    <div class="aq-chip" style="margin-left:auto;">
+      <div class="aq-dot" style="background:#4285F4"></div>
+      <span id="humidVal">58%</span> Humidity
+    </div>
+  </div>
+
+  <div class="divider" style="margin-top:14px;"></div>
+
+  <!-- Controls -->
+  <div class="controls-section">
+
+    <!-- Speed slider -->
+    <div class="speed-row">
+      <span class="speed-label">Speed</span>
+      <div class="speed-slider-wrap">
+        <input type="range" id="speedSlider" min="0" max="100" value="60">
+      </div>
+      <span class="speed-val" id="speedVal">60</span>
+    </div>
+
+    <!-- Speed presets -->
+    <div class="speed-btns">
+      <button class="spd-btn" data-speed="1">
+        <span class="spd-dot"></span> Low
+      </button>
+      <button class="spd-btn active" data-speed="2">
+        <span class="spd-dot"></span> Mid
+      </button>
+      <button class="spd-btn" data-speed="3">
+        <span class="spd-dot"></span> High
+      </button>
+    </div>
+
+    <!-- Mode buttons -->
+    <div class="mode-row">
+      <button class="mode-btn active-blue" data-mode="normal">
+        <span class="mode-icon">💨</span>
+        <span class="mode-label">Normal</span>
+      </button>
+      <button class="mode-btn" data-mode="sleep">
+        <span class="mode-icon">🌙</span>
+        <span class="mode-label">Sleep</span>
+      </button>
+      <button class="mode-btn" data-mode="boost">
+        <span class="mode-icon">⚡</span>
+        <span class="mode-label">Boost</span>
+      </button>
+      <button class="mode-btn" data-mode="auto">
+        <span class="mode-icon">🔄</span>
+        <span class="mode-label">Auto</span>
+      </button>
+    </div>
+
+    <!-- Extra controls -->
+    <div class="extra-row">
+      <button class="extra-btn on" id="oscillateBtn">
+        <span class="extra-icon">↔️</span>
+        Oscillate
+      </button>
+      <button class="extra-btn" id="timerBtn">
+        <span class="extra-icon">⏱️</span>
+        Timer
+        <span class="timer-display" id="timerDisp">2h</span>
+      </button>
+      <button class="extra-btn" id="ionizeBtn">
+        <span class="extra-icon">✨</span>
+        Ionizer
+      </button>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+  <div class="connected-chip">
+    <span class="wifi-icon">📶</span>
+    Connected · Google Home
+  </div>
+  <button class="schedule-btn">Schedule →</button>
+</div>
+
+<script>
+// ── BUILD BLADES ──────────────────────────────────────────────────
+const bladesWrap = document.getElementById('bladesWrap');
+const NUM_BLADES = 5;
+for (let i = 0; i < NUM_BLADES; i++) {
+  const blade = document.createElement('div');
+  blade.className = 'blade';
+  const angle = (i / NUM_BLADES) * 360;
+  blade.style.cssText = `
+    transform: rotate(${angle}deg) translateX(10px);
+    margin-left: -8px; margin-top: -14px;
+  `;
+  blade.innerHTML = `<div class="blade-shape"></div>`;
+  bladesWrap.appendChild(blade);
+}
+
+// ── BUILD GUARD SPOKES ────────────────────────────────────────────
+const guardSpokes = document.getElementById('guardSpokes');
+for (let i = 0; i < 8; i++) {
+  const spoke = document.createElement('div');
+  spoke.className = 'spoke';
+  spoke.style.transform = `rotate(${i * 45}deg)`;
+  guardSpokes.appendChild(spoke);
+}
+
+// ── STATE ─────────────────────────────────────────────────────────
+let isOn = true;
+let speed = 60;
+let currentMode = 'normal';
+let oscillating = true;
+let timerActive = false;
+let ionizing = false;
+let timerVal = 0;
+const TIMER_OPTIONS = [0, 1, 2, 4, 8];
+
+// ── SPEED MANAGEMENT ──────────────────────────────────────────────
+const slider = document.getElementById('speedSlider');
+const speedValEl = document.getElementById('speedVal');
+const bladesEl = document.getElementById('bladesWrap');
+
+function setSpeed(val) {
+  speed = Math.max(0, Math.min(100, val));
+  slider.value = speed;
+  speedValEl.textContent = speed;
+
+  // Animate spinner duration (lower = faster)
+  const duration = isOn && speed > 0 ? Math.max(0.3, 4 - (speed / 100) * 3.5) : 4;
+  bladesEl.style.animationDuration = duration + 's';
+  slider.style.setProperty('--pct', speed + '%');
+
+  // Update active preset button
+  document.querySelectorAll('.spd-btn').forEach(b => b.classList.remove('active'));
+  if (speed <= 33) document.querySelector('[data-speed="1"]').classList.add('active');
+  else if (speed <= 66) document.querySelector('[data-speed="2"]').classList.add('active');
+  else document.querySelector('[data-speed="3"]').classList.add('active');
+}
+
+slider.addEventListener('input', () => setSpeed(parseInt(slider.value)));
+
+document.querySelectorAll('.spd-btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    if (!isOn) return;
+    const s = parseInt(this.dataset.speed);
+    const vals = { 1: 30, 2: 60, 3: 90 };
+    setSpeed(vals[s]);
+    addRipple(this, e);
+  });
+});
+
+// ── POWER ─────────────────────────────────────────────────────────
+const powerToggle = document.getElementById('powerToggle');
+const fanCard = document.getElementById('fanCard');
+const windL = document.getElementById('windL');
+const windR = document.getElementById('windR');
+const fanGlow = document.getElementById('fanGlow');
+
+function setPower(on) {
+  isOn = on;
+  powerToggle.classList.toggle('on', on);
+  fanCard.classList.toggle('off', !on);
+  bladesEl.classList.toggle('spinning', on);
+  fanGlow.classList.toggle('on', on);
+  windL.classList.toggle('active', on);
+  windR.classList.toggle('active', on);
+  if (on) setSpeed(speed);
+}
+
+powerToggle.addEventListener('click', () => setPower(!isOn));
+
+// ── MODE ──────────────────────────────────────────────────────────
+const modeBadge = document.getElementById('modeBadge');
+const modeColorMap = {
+  normal: { cls: 'active-blue',   badge: '',       label: 'Normal', speed: 60 },
+  sleep:  { cls: 'active-green',  badge: 'sleep',  label: 'Sleep',  speed: 20 },
+  boost:  { cls: 'active-red',    badge: 'boost',  label: 'Boost',  speed: 100 },
+  auto:   { cls: 'active-yellow', badge: '',       label: 'Auto',   speed: 55 },
+};
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    if (!isOn) { setPower(true); }
+    const mode = this.dataset.mode;
+    currentMode = mode;
+    const map = modeColorMap[mode];
+
+    document.querySelectorAll('.mode-btn').forEach(b => {
+      b.className = 'mode-btn';
+    });
+    this.classList.add(map.cls);
+
+    modeBadge.textContent = map.label;
+    modeBadge.className = 'mode-badge' + (map.badge ? ' ' + map.badge : '');
+    setSpeed(map.speed);
+    addRipple(this, e);
+  });
+});
+
+// ── OSCILLATE ─────────────────────────────────────────────────────
+const oscillateBtn = document.getElementById('oscillateBtn');
+const fanAssembly = document.getElementById('fanAssembly');
+
+oscillateBtn.addEventListener('click', function(e) {
+  oscillating = !oscillating;
+  this.classList.toggle('on', oscillating);
+  fanAssembly.classList.toggle('oscillating', oscillating);
+  addRipple(this, e);
+});
+fanAssembly.classList.add('oscillating');
+
+// ── TIMER ─────────────────────────────────────────────────────────
+const timerBtn = document.getElementById('timerBtn');
+const timerDisp = document.getElementById('timerDisp');
+
+timerBtn.addEventListener('click', function(e) {
+  timerVal = (timerVal + 1) % TIMER_OPTIONS.length;
+  const h = TIMER_OPTIONS[timerVal];
+  if (h === 0) {
+    timerActive = false;
+    this.classList.remove('on');
+    timerDisp.classList.remove('show');
+  } else {
+    timerActive = true;
+    this.classList.add('on');
+    timerDisp.textContent = h + 'h';
+    timerDisp.classList.add('show');
+  }
+  addRipple(this, e);
+});
+
+// ── IONIZER ───────────────────────────────────────────────────────
+document.getElementById('ionizeBtn').addEventListener('click', function(e) {
+  ionizing = !ionizing;
+  this.classList.toggle('on', ionizing);
+  addRipple(this, e);
+});
+
+// ── RIPPLE ────────────────────────────────────────────────────────
+function addRipple(el, e) {
+  const rect = el.getBoundingClientRect();
+  const r = document.createElement('div');
+  r.className = 'ripple';
+  r.style.left = (e.clientX - rect.left - 10) + 'px';
+  r.style.top = (e.clientY - rect.top - 10) + 'px';
+  el.appendChild(r);
+  r.addEventListener('animationend', () => r.remove());
+}
+
+// ── AMBIENT DATA SIMULATION ───────────────────────────────────────
+let baseTemp = 24, humid = 58;
+setInterval(() => {
+  if (!isOn) return;
+  const drift = (Math.random() - 0.5) * 0.3;
+  baseTemp = Math.max(18, Math.min(32, baseTemp + drift));
+  const hdrift = (Math.random() - 0.5) * 0.5;
+  humid = Math.max(30, Math.min(90, humid + hdrift));
+  document.getElementById('envTemp').textContent = Math.round(baseTemp) + '°';
+  document.getElementById('humidVal').textContent = Math.round(humid) + '%';
+}, 3000);
+
+// ── INIT ──────────────────────────────────────────────────────────
+setSpeed(60);
+slider.style.setProperty('--pct', '60%');
+</script>
+</body>
+</html>
